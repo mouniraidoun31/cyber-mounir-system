@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Mounir - نظام الإدارة الاحترافي</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #1e293b; --main-bg: #f1f5f9; --card-bg: #ffffff;
+            --primary: #4f46e5; --text-main: #1e293b; --text-sub: #64748b;
+            --border: #e2e8f0; --accent: #10b981; --danger: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --sidebar-bg: #0f172a; --main-bg: #0f172a; --card-bg: #1e293b;
+            --primary: #818cf8; --text-main: #f1f5f9; --text-sub: #94a3b8;
+            --border: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--main-bg); margin: 0; display: flex; 
+            height: 100vh; overflow: hidden; color: var(--text-main); transition: 0.3s;
+        }
+
+        /* تصميم صفحة تسجيل الدخول بالخلفية المتحركة */
+        #loginOverlay {
+            position: fixed; 
+            inset: 0; 
+            background: linear-gradient(-45deg, #1e293b, #4f46e5, #1e1b4b, #10b981);
+            background-size: 400% 400%;
+            animation: moveGradient 15s ease infinite;
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            z-index: 9999;
+        }
+
+        @keyframes moveGradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .login-box {
+            background: var(--card-bg); 
+            padding: 40px; 
+            border-radius: 24px;
+            width: 350px; 
+            text-align: center; 
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .sidebar {
+            width: 260px; background: var(--sidebar-bg); color: white;
+            padding: 30px 20px; display: flex; flex-direction: column; gap: 15px;
+        }
+
+        .main-content {
+            flex: 1; padding: 30px; overflow-y: auto;
+            display: grid; grid-template-columns: 1fr 380px; gap: 25px;
+        }
+
+        .stat-card, .action-card, .table-container {
+            background: var(--card-bg); padding: 20px; border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid var(--border);
+        }
+
+        .stats-grid { grid-column: span 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+
+        input {
+            width: 100%; padding: 12px; margin-bottom: 12px; border-radius: 10px;
+            border: 1px solid var(--border); background: var(--main-bg); color: var(--text-main); box-sizing: border-box;
+        }
+
+        .btn {
+            padding: 12px; border: none; border-radius: 10px; cursor: pointer;
+            font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;
+            width: 100%; transition: 0.2s; margin-bottom: 8px;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-theme { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+        .btn-backup { background: #d946ef; color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { text-align: right; padding: 12px; border-bottom: 2px solid var(--border); color: var(--text-sub); font-size: 0.9rem; }
+        td { padding: 12px; border-bottom: 1px solid var(--border); }
+
+        .time-badge { font-size: 0.8rem; color: var(--text-sub); background: var(--main-bg); padding: 2px 8px; border-radius: 5px; }
+
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); z-index: 1000; }
+        .modal-content { background: var(--card-bg); width: 85%; max-width: 900px; margin: 40px auto; padding: 30px; border-radius: 20px; max-height: 85vh; overflow-y: auto; }
+
+        .archive-row { cursor: pointer; transition: background 0.2s; }
+        .archive-row:hover { background: rgba(79, 70, 229, 0.05); }
+        .details-container { display: none; padding: 15px; background: var(--main-bg); border-radius: 8px; margin: 10px 0; border: 1px solid var(--border); }
+        .details-container.active { display: block; }
+
+        #receipt-print { display: none; }
+        @media print {
+            body * { visibility: hidden; }
+            #receipt-print, #receipt-print * { visibility: visible; }
+            #receipt-print { display: block; position: absolute; left: 0; top: 0; width: 100%; text-align: center; }
+        }
+    </style>
+</head>
+<body data-theme="light">
+
+<div id="loginOverlay">
+    <div class="login-box">
+        <h2 style="color: var(--primary); margin-bottom: 5px;">Cyber Mounir</h2>
+        <p style="color: var(--text-sub); margin-bottom: 25px;">نظام الإدارة الاحترافي</p>
+        <input type="text" id="username" placeholder="اسم المستخدم">
+        <input type="password" id="password" placeholder="كلمة المرور">
+        <button class="btn btn-primary" onclick="checkLogin()">دخول النظام</button>
+        <p id="loginError" style="color: var(--danger); display: none; font-size: 0.8rem; margin-top: 10px;">خطأ في البيانات، حاول مجدداً</p>
+    </div>
+</div>
+
+<div class="sidebar">
+    <h2 style="color:var(--primary); text-align:center; margin-bottom: 20px;">Cyber Mounir</h2>
+    <button class="btn btn-theme" onclick="toggleTheme()">🌓 وضع الإضاءة/الليلي</button>
+    <button class="btn btn-primary" style="background:#6366f1" onclick="openArchive()">📜 سجلات الأيام (الأرشيف)</button>
+    <button class="btn btn-backup" onclick="downloadBackup()">💾 حفظ نسخة احتياطية</button>
+    <button class="btn btn-primary" style="background:#059669; margin-top:auto" onclick="exportToExcel()">📥 تصدير تقرير Excel</button>
+    <button class="btn btn-danger" style="background:#475569" onclick="logout()">🔒 تسجيل الخروج</button>
+</div>
+
+<div class="main-content">
+    <div class="stats-grid">
+        <div class="stat-card"><span>💰 إجمالي المبيعات</span><strong id="liveTotal" style="font-size:1.5rem; display:block;">0.00 دج</strong></div>
+        <div class="stat-card"><span>💸 إجمالي المصروفات</span><strong id="totalExpenses" style="font-size:1.5rem; display:block; color:var(--danger)">0.00 دج</strong></div>
+        <div class="stat-card"><span>📈 صافي الربح</span><strong id="netTotal" style="font-size:1.5rem; display:block; color:var(--accent)">0.00 دج</strong></div>
+        <div class="stat-card"><span>🕒 الوقت الحالي</span><strong id="currentTime" style="font-size:1.5rem; display:block;">00:00</strong></div>
+    </div>
+
+    <div class="table-container">
+        <h3>📊 سجل عمليات اليوم الحالي</h3>
+        <div id="currentDayTable"></div>
+    </div>
+
+    <div class="action-card">
+        <div style="border-bottom: 2px solid var(--border); margin-bottom: 15px; padding-bottom: 10px;">
+            <h3 style="margin:0 0 10px 0; color:var(--primary)">📥 تسجيل مبيعات</h3>
+            <input type="number" id="salePrice" placeholder="المبلغ (دج)">
+            <input type="text" id="saleNote" placeholder="وصف الخدمة (مثلاً: طباعة)">
+            <button class="btn btn-primary" onclick="addSale()">➕ إضافة للمبيعات</button>
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <h3 style="margin:0 0 10px 0; color:var(--danger)">📤 تسجيل مصروفات</h3>
+            <input type="number" id="expPrice" placeholder="المبلغ (دج)">
+            <input type="text" id="expNote" placeholder="بيان المصروف (مثلاً: قهوة، أوراق)">
+            <button class="btn btn-danger" onclick="addExpense()">➖ إضافة للمصروفات</button>
+        </div>
+        
+        <button class="btn btn-primary" style="background:#f59e0b; margin-top: 15px;" onclick="closeDay()">💾 ترحيل وإنهاء اليوم</button>
+    </div>
+</div>
+
+<div id="archiveModal" class="modal">
+    <div class="modal-content">
+        <span style="float:left; cursor:pointer; font-size: 24px;" onclick="closeArchive()">✖</span>
+        <h3 style="margin-top:0">📂 أرشيف البيانات السابق</h3>
+        <div id="archiveBody"></div>
+    </div>
+</div>
+
+<div id="receipt-print"></div>
+
+<script>
+    // Login Logic
+    function checkLogin() {
+        const user = document.getElementById('username').value;
+        const pass = document.getElementById('password').value;
+        if(user === "Mounir Aidoun" && pass === "Mounir2007") {
+            document.getElementById('loginOverlay').style.display = 'none';
+            sessionStorage.setItem('isLoggedIn', 'true');
+        } else {
+            document.getElementById('loginError').style.display = 'block';
+        }
+    }
+
+    function logout() {
+        sessionStorage.removeItem('isLoggedIn');
+        location.reload();
+    }
+
+    if(sessionStorage.getItem('isLoggedIn') === 'true') {
+        document.getElementById('loginOverlay').style.display = 'none';
+    }
+
+    let dailyLog = JSON.parse(localStorage.getItem('proShopLog')) || [];
+    let currentDayItems = JSON.parse(localStorage.getItem('proShopCurrent')) || [];
+
+    function toggleTheme() {
+        const next = document.body.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        document.body.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+    }
+    if(localStorage.getItem('theme')) document.body.setAttribute('data-theme', localStorage.getItem('theme'));
+
+    function updateUI() {
+        localStorage.setItem('proShopCurrent', JSON.stringify(currentDayItems));
+        
+        const salesTotal = currentDayItems.filter(i => i.type !== 'expense').reduce((s, i) => s + i.price, 0);
+        const expenseTotal = currentDayItems.filter(i => i.type === 'expense').reduce((s, i) => s + i.price, 0);
+        
+        document.getElementById('liveTotal').innerText = salesTotal.toLocaleString() + ' دج';
+        document.getElementById('totalExpenses').innerText = expenseTotal.toLocaleString() + ' دج';
+        document.getElementById('netTotal').innerText = (salesTotal - expenseTotal).toLocaleString() + ' دج';
+
+        let html = '<table><thead><tr><th>🕒 الوقت</th><th>📝 البيان</th><th>💵 المبلغ</th><th>⚙️ خيارات</th></tr></thead><tbody>';
+        currentDayItems.slice().reverse().forEach((item, index) => {
+            const realIdx = currentDayItems.length - 1 - index;
+            const isExp = item.type === 'expense';
+            html += `<tr style="${isExp ? 'background:rgba(239, 68, 68, 0.05)' : ''}">
+                <td><span class="time-badge">${item.time || '--:--'}</span></td>
+                <td>${isExp ? '🚫 ' : '✅ '}${item.note}</td>
+                <td style="color: ${isExp ? 'red' : 'inherit'}"><strong>${isExp ? '-' : ''}${item.price.toLocaleString()} دج</strong></td>
+                <td style="display:flex; gap:8px;">
+                    ${!isExp ? `<button class="btn" style="padding:5px 12px; background:#e2e8f0; width:auto; margin:0;" title="طباعة وصل" onclick="printReceipt(${item.price}, '${item.note}')">🖨️</button>` : ''}
+                    <button class="btn" style="padding:5px 12px; background:#fee2e2; color:red; width:auto; margin:0;" title="حذف" onclick="deleteSale(${realIdx})">🗑️</button>
+                </td>
+            </tr>`;
+        });
+        html += '</tbody></table>';
+        document.getElementById('currentDayTable').innerHTML = currentDayItems.length > 0 ? html : '<p style="text-align:center; color:#94a3b8; padding:20px;">لا توجد عمليات مسجلة حالياً</p>';
+    }
+
+    function addSale() {
+        const p = document.getElementById('salePrice');
+        const n = document.getElementById('saleNote');
+        if(!p.value || p.value <= 0) return alert("يرجى إدخال مبلغ صحيح");
+        const now = new Date();
+        const timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+        currentDayItems.push({ price: parseFloat(p.value), note: n.value || "خدمة عامة", time: timeStr, type: 'sale' });
+        p.value = ''; n.value = '';
+        updateUI();
+    }
+
+    function addExpense() {
+        const p = document.getElementById('expPrice');
+        const n = document.getElementById('expNote');
+        if(!p.value || p.value <= 0) return alert("يرجى إدخال مبلغ المصروف");
+        const now = new Date();
+        const timeStr = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+        currentDayItems.push({ price: parseFloat(p.value), note: n.value || "مصروف عام", time: timeStr, type: 'expense' });
+        p.value = ''; n.value = '';
+        updateUI();
+    }
+
+    function deleteSale(idx) {
+        if(confirm("هل أنت متأكد من حذف هذه العملية؟")) {
+            currentDayItems.splice(idx, 1);
+            updateUI();
+        }
+    }
+
+    function downloadBackup() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+            log: dailyLog,
+            current: currentDayItems,
+            theme: localStorage.getItem('theme'),
+            exportDate: new Date().toLocaleString()
+        }));
+        const downloadAnchorNode = document.createElement('a');
+        downloadAnchorNode.setAttribute("href", dataStr);
+        downloadAnchorNode.setAttribute("download", "نسخة_احتياطية_سيبر_منير_" + new Date().toLocaleDateString() + ".json");
+        document.body.appendChild(downloadAnchorNode);
+        downloadAnchorNode.click();
+        downloadAnchorNode.remove();
+    }
+
+    function closeDay() {
+        if (currentDayItems.length === 0) return alert("لا توجد بيانات لترحيلها!");
+        if(confirm("هل تريد إنهاء اليوم وترحيل البيانات للأرشيف؟ سيتم تحميل نسخة احتياطية تلقائياً.")) {
+            const sales = currentDayItems.filter(i => i.type !== 'expense').reduce((s, i) => s + i.price, 0);
+            const exps = currentDayItems.filter(i => i.type === 'expense').reduce((s, i) => s + i.price, 0);
+            
+            dailyLog.push({
+                date: new Date().toLocaleDateString('ar-DZ') + ' ' + new Date().toLocaleTimeString('ar-DZ'),
+                total: sales,
+                expenses: exps,
+                net: sales - exps,
+                details: [...currentDayItems]
+            });
+            localStorage.setItem('proShopLog', JSON.stringify(dailyLog));
+            downloadBackup();
+            currentDayItems = [];
+            updateUI();
+            alert("✅ تم ترحيل اليوم بنجاح إلى الأرشيف!");
+        }
+    }
+
+    function openArchive() {
+        document.getElementById('archiveModal').style.display = 'block';
+        renderArchive();
+    }
+
+    function renderArchive() {
+        let html = '<table><thead><tr><th>📅 التاريخ</th><th>💰 المبيعات</th><th>💸 المصروفات</th><th>📈 الصافي</th><th>⚙️ خيارات</th></tr></thead><tbody>';
+        dailyLog.slice().reverse().forEach((d, index) => {
+            const realIdx = dailyLog.length - 1 - index;
+            let historyTable = `<div id="details-${realIdx}" class="details-container">
+                                <table><thead><tr style="background:#eee"><th>🕒 الوقت</th><th>📝 البيان</th><th>💵 المبلغ</th></tr></thead><tbody>`;
+            d.details.forEach(item => {
+                const isExp = item.type === 'expense';
+                historyTable += `<tr><td>${item.time}</td><td>${isExp ? '🚫 [مصروف] ' : '✅ '}${item.note}</td><td>${isExp ? '-' : ''}${item.price.toLocaleString()} دج</td></tr>`;
+            });
+            historyTable += `</tbody></table></div>`;
+
+            html += `<tr class="archive-row" onclick="toggleDetails(${realIdx})">
+                        <td>${d.date} 🔽</td>
+                        <td>${d.total.toLocaleString()} دج</td>
+                        <td style="color:var(--danger)">${(d.expenses || 0).toLocaleString()} دج</td>
+                        <td style="color:var(--accent); font-weight:bold">${(d.net || d.total).toLocaleString()} دج</td>
+                        <td><button class="btn" style="background:var(--danger); color:white; width:auto; padding:5px 15px; margin:0;" onclick="event.stopPropagation(); deleteFromArchive(${realIdx})">🗑️ حذف</button></td>
+                    </tr>
+                    <tr><td colspan="5" style="padding:0; border:none;">${historyTable}</td></tr>`;
+        });
+        html += '</tbody></table>';
+        document.getElementById('archiveBody').innerHTML = dailyLog.length > 0 ? html : '<p>الأرشيف لا يحتوي على سجلات حالياً</p>';
+    }
+
+    function toggleDetails(idx) { document.getElementById(`details-${idx}`).classList.toggle('active'); }
+
+    function deleteFromArchive(idx) {
+        if(confirm("حذف سجل هذا اليوم نهائياً؟ لا يمكن التراجع!")) {
+            dailyLog.splice(idx, 1);
+            localStorage.setItem('proShopLog', JSON.stringify(dailyLog));
+            renderArchive();
+        }
+    }
+
+    function closeArchive() { document.getElementById('archiveModal').style.display = 'none'; }
+
+    function printReceipt(price, note) {
+        const printArea = document.getElementById('receipt-print');
+        printArea.innerHTML = `<div style="border: 1px dashed #000; padding: 20px; width: 280px; margin: auto; text-align:center; font-family: Arial;">
+                <h2 style="margin:0;">Cyber Café Mounir</h2>
+                <p style="font-size:12px;">${new Date().toLocaleString('ar-DZ')}</p>
+                <hr>
+                <p>نوع الخدمة: <br><strong>${note}</strong></p>
+                <h1 style="margin:10px 0;">${price} دج</h1>
+                <hr>
+                <p>شكراً لزيارتكم</p></div>`;
+        window.print();
+    }
+
+    function exportToExcel() {
+        const data = dailyLog.flatMap(d => d.details.map(item => ({ 
+            التاريخ: d.date, 
+            التوقيت: item.time, 
+            البيان: item.note,
+            النوع: item.type === 'expense' ? 'مصروف' : 'مبيعات',
+            المبلغ: item.price 
+        })));
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "التقرير الشامل");
+        XLSX.writeFile(wb, "تقرير_سيبر_منير_الشامل.xlsx");
+    }
+
+    setInterval(() => {
+        document.getElementById('currentTime').innerText = new Date().toLocaleTimeString('ar-DZ', {hour:'2-digit', minute:'2-digit'});
+    }, 1000);
+
+    window.onload = updateUI;
+</script>
+</body>
+</html>
